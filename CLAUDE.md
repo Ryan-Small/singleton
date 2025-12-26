@@ -23,19 +23,11 @@ uv run ruff format src tests                            # Format code
 uv run pytest                                           # Run tests
 ```
 
-## Key Files
-
-| File | Purpose |
-|------|---------|
-| `src/singleton/__main__.py` | Entry point, logging setup |
-| `src/singleton/agent.py` | Agent creation and event handlers |
-| `src/singleton/config.py` | Settings class with env var loading |
-| `tests/conftest.py` | Shared pytest fixtures |
-
 ## Architecture
 
 - **Entry**: `python -m singleton` runs `__main__.py`
 - **Config**: `Settings` class via pydantic-settings, auto-loads `.env`
+- **LLM**: Protocol-based abstraction in `llm/`; factory selects provider via `LLM_PROVIDER`
 - **Logging**: structlog JSON to stdout, level via `LOG_LEVEL` env var
 - **Shutdown**: SIGTERM/SIGINT handlers for graceful exit
 
@@ -73,6 +65,9 @@ uv run pytest                                           # Run tests
 | `DISCORD_TOKEN` | Yes | - |
 | `COMMAND_PREFIX` | No | `!` |
 | `LOG_LEVEL` | No | `INFO` |
+| `LLM_PROVIDER` | No | `ollama` |
+| `OLLAMA_HOST` | No | `http://localhost:11434` |
+| `OLLAMA_MODEL` | No | `llama3.2` |
 
 ## Adding New Features (TDD Workflow)
 

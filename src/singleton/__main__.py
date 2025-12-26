@@ -10,6 +10,7 @@ from structlog.typing import EventDict, WrappedLogger
 
 from singleton.agent import run_agent
 from singleton.config import get_settings
+from singleton.llm import get_llm_client
 
 
 def _order_keys(
@@ -53,7 +54,9 @@ def main() -> int:
         return 1
 
     configure_logging(settings.log_level)
-    run_agent(settings)
+
+    llm_client = get_llm_client(settings)
+    run_agent(settings, llm_client)
     return 0
 
 

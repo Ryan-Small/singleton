@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     command_prefix: str = "!"
     log_level: str = "INFO"
 
+    # LLM settings
+    llm_provider: str = "ollama"
+    ollama_host: str = "http://localhost:11434"
+    ollama_model: str = "llama3.2"
+
 
 def get_settings() -> Settings:
     """Load and return application settings."""

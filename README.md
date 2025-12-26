@@ -1,12 +1,13 @@
 # Singleton
 
-AI agent sandbox for learning and experimentation. Currently interfaces via Discord, with plans for RAG (ChromaDB) and local LLMs (Ollama).
+AI agent sandbox for learning and experimentation.
 
 ## Requirements
 
 - Python 3.13+
 - [uv](https://docs.astral.sh/uv/) package manager
 - Discord bot token
+- [Ollama](https://ollama.ai/) running locally
 
 ## Setup
 
@@ -16,7 +17,16 @@ AI agent sandbox for learning and experimentation. Currently interfaces via Disc
    cp .env.example .env
    ```
 3. Add your Discord bot token to `.env`
-4. Install dependencies:
+4. Install and start Ollama:
+   ```bash
+   # macOS
+   brew install ollama
+   ollama serve
+
+   # Pull the default model
+   ollama pull llama3.2
+   ```
+5. Install dependencies:
    ```bash
    uv sync
    ```
@@ -76,17 +86,6 @@ docker run --env-file .env singleton
 | `DISCORD_TOKEN` | Yes | - | Discord bot token |
 | `COMMAND_PREFIX` | No | `!` | Agent command prefix |
 | `LOG_LEVEL` | No | `INFO` | Logging level |
-
-## Project Structure
-
-```
-singleton/
-├── src/singleton/      # Application source code
-│   ├── __init__.py     # Package initialization
-│   ├── __main__.py     # Entry point
-│   ├── agent.py        # Agent setup and handlers
-│   └── config.py       # Configuration management
-├── tests/              # Test suite
-├── Dockerfile          # Container definition
-└── pyproject.toml      # Project configuration
-```
+| `LLM_PROVIDER` | No | `ollama` | LLM backend (`ollama` or `bedrock`) |
+| `OLLAMA_HOST` | No | `http://localhost:11434` | Ollama server URL |
+| `OLLAMA_MODEL` | No | `llama3.2` | Ollama model to use |

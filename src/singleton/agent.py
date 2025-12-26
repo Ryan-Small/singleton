@@ -9,11 +9,12 @@ import structlog
 from discord.ext import commands
 
 from singleton.config import Settings
+from singleton.llm.base import LLMClient
 
 logger = structlog.get_logger()
 
 
-def create_agent(settings: Settings) -> commands.Bot:
+def create_agent(settings: Settings, llm_client: LLMClient) -> commands.Bot:
     """Create and configure the Discord agent."""
     intents = discord.Intents.default()
     intents.members = True
@@ -69,11 +70,16 @@ def create_agent(settings: Settings) -> commands.Bot:
                 channel_type="dm" if is_dm else "mention",
                 content=message.content[:100],
             )
-            await message.channel.send(
-                f"Acknowledged your message: {message.content[:50]}..."
-                if len(message.content) > 50
-                else f"Acknowledged your message: {message.content}"
-            )
+
+            try:
+                async with message.channel.typing():
+                    response = await llm_client.generate(message.content)
+                await message.channel.send(response)
+            except Exception as e:
+                logger.error("llm_response_failed", error=str(e))
+                await message.channel.send(
+                    "Sorry, I'm having trouble processing your request right now."
+                )
 
     @agent.command(name="ping")
     async def ping_command(ctx: commands.Context[commands.Bot]) -> None:
@@ -89,9 +95,9 @@ def create_agent(settings: Settings) -> commands.Bot:
     return agent
 
 
-def run_agent(settings: Settings) -> None:
+def run_agent(settings: Settings, llm_client: LLMClient) -> None:
     """Run the agent with graceful shutdown handling."""
-    agent = create_agent(settings)
+    agent = create_agent(settings, llm_client)
 
     def handle_signal(signum: int, frame: FrameType | None) -> None:
         logger.info("shutdown_signal_received", signal=signum)
