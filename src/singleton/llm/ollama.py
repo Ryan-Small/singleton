@@ -20,11 +20,12 @@ class OllamaClient:
         self.model = model
         self.logger = structlog.get_logger()
 
-    async def generate(self, prompt: str) -> str:
+    async def generate(self, prompt: str, system: str | None = None) -> str:
         """Generate a response using Ollama.
 
         Args:
             prompt: The input text to send to the LLM.
+            system: Optional system prompt to set context.
 
         Returns:
             The generated response text.
@@ -37,7 +38,11 @@ class OllamaClient:
 
         try:
             client = ollama.AsyncClient(host=self.host)
-            response = await client.generate(model=self.model, prompt=prompt)
+            response = await client.generate(
+                model=self.model,
+                prompt=prompt,
+                system=system if system else "",
+            )
             duration = time.monotonic() - start
 
             self.logger.info(

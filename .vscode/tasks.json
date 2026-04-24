@@ -2,7 +2,41 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Start Agent",
+            "label": "Check AWS SSO",
+            "type": "shell",
+            "command": "aws sts get-caller-identity --profile singleton || aws sso login --profile singleton",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "silent",
+                "panel": "shared"
+            }
+        },
+        {
+            "label": "Start Dependencies",
+            "type": "shell",
+            "command": "docker",
+            "args": [
+                "compose",
+                "up",
+                "-d",
+                "postgres",
+                "chromadb",
+                "ollama"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            }
+        },
+        {
+            "label": "Start Agent (Local)",
             "type": "shell",
             "command": "${workspaceFolder}/.venv/bin/python",
             "args": [
@@ -12,13 +46,53 @@
             "options": {
                 "cwd": "${workspaceFolder}",
                 "env": {
-                    "PYTHONPATH": "${workspaceFolder}/src"
+                    "PYTHONPATH": "${workspaceFolder}/src",
+                    "AWS_PROFILE": "singleton"
                 }
             },
+            "dependsOn": ["Check AWS SSO", "Start Dependencies"],
             "problemMatcher": [],
             "presentation": {
                 "reveal": "always",
                 "panel": "new"
+            },
+            "runOptions": {
+                "instanceLimit": 1
+            }
+        },
+        {
+            "label": "Start All (Docker)",
+            "type": "shell",
+            "command": "docker",
+            "args": [
+                "compose",
+                "up",
+                "-d"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            }
+        },
+        {
+            "label": "Stop All",
+            "type": "shell",
+            "command": "docker",
+            "args": [
+                "compose",
+                "down"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
             }
         },
         {

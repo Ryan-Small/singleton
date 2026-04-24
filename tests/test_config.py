@@ -16,7 +16,7 @@ class TestSettings:
 
     def test_settings_default_values(self) -> None:
         """Settings has correct defaults."""
-        settings = Settings(discord_token="test-token")
+        settings = Settings(discord_token="test-token", _env_file=None)  # type: ignore[call-arg]
         assert settings.command_prefix == "!"
         assert settings.log_level == "INFO"
 

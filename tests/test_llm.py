@@ -46,7 +46,7 @@ class TestOllamaClient:
 
             assert result == "Hello, I am an AI assistant."
             mock_client.generate.assert_called_once_with(
-                model="llama3.2", prompt="Hello"
+                model="llama3.2", prompt="Hello", system=""
             )
 
     async def test_generate_uses_configured_model(self) -> None:
@@ -64,7 +64,7 @@ class TestOllamaClient:
             await client.generate("Test prompt")
 
             mock_client.generate.assert_called_once_with(
-                model="mistral", prompt="Test prompt"
+                model="mistral", prompt="Test prompt", system=""
             )
 
     async def test_generate_uses_configured_host(self) -> None:
@@ -218,16 +218,17 @@ class TestGetLLMClient:
         with pytest.raises(ValueError, match="Unknown LLM provider"):
             get_llm_client(settings)
 
-    def test_get_llm_client_raises_for_bedrock_not_implemented(self) -> None:
-        """get_llm_client raises NotImplementedError for bedrock."""
+    def test_get_llm_client_returns_bedrock_client(self) -> None:
+        """get_llm_client returns BedrockClient when provider is bedrock."""
         from singleton.llm import get_llm_client
+        from singleton.llm.bedrock import BedrockClient
 
         settings = Settings(
             discord_token="test-token",
             llm_provider="bedrock",
-            ollama_host="http://localhost:11434",
-            ollama_model="llama3.2",
+            aws_region="us-east-1",
+            bedrock_model="anthropic.claude-3-5-sonnet-20241022-v2:0",
         )
 
-        with pytest.raises(NotImplementedError, match="Bedrock"):
-            get_llm_client(settings)
+        client = get_llm_client(settings)
+        assert isinstance(client, BedrockClient)

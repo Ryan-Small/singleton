@@ -11,7 +11,8 @@
             "env": {
                 "PYTHONPATH": "${workspaceFolder}/src"
             },
-            "console": "integratedTerminal"
+            "console": "integratedTerminal",
+            "preLaunchTask": "Start Dependencies"
         },
         {
             "name": "Debug Tests",

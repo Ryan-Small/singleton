@@ -1,0 +1,56 @@
+services:
+    postgres:
+        image: postgres:16-alpine
+        ports:
+            - "5432:5432"
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
+        environment:
+            POSTGRES_DB: singleton
+            POSTGRES_USER: singleton
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U singleton"]
+            interval: 5s
+            timeout: 5s
+            retries: 5
+
+    chromadb:
+        image: chromadb/chroma:latest
+        ports:
+            - "8000:8000"
+        volumes:
+            - chroma_data:/chroma/chroma
+
+    ollama:
+        image: ollama/ollama:latest
+        ports:
+            - "11434:11434"
+        volumes:
+            - ollama_data:/root/.ollama
+        # GPU support (uncomment if available)
+        # deploy:
+        #   resources:
+        #     reservations:
+        #       devices:
+        #         - capabilities: [gpu]
+
+    agent:
+        build: .
+        env_file: .env
+        environment:
+            OLLAMA_HOST: http://ollama:11434
+            CHROMA_HOST: http://chromadb:8000
+            POSTGRES_URL: postgresql://singleton:${POSTGRES_PASSWORD}@postgres/singleton
+        depends_on:
+            postgres:
+                condition: service_healthy
+            chromadb:
+                condition: service_started
+            ollama:
+                condition: service_started
+
+volumes:
+    postgres_data:
+    chroma_data:
+    ollama_data:

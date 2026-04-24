@@ -13,6 +13,58 @@ These principles guide all development decisions:
 5. **Observable by default** — Log all significant events with structured JSON
 6. **Fail fast, fail loud** — Validate early; raise specific exceptions with context
 7. **Small, focused changes** — One concern per commit; minimal diffs
+8. **Docs stay current** — Update CLAUDE.md when adding/changing: setup steps, environment variables, dependencies, or architecture
+
+## Getting Started
+
+### 1. Configure environment
+
+```bash
+cp .env.example .env
+# Edit .env with your DISCORD_TOKEN and other settings
+```
+
+### 2. Start dependencies
+
+The agent requires PostgreSQL, ChromaDB, and Ollama. Start them via Docker Compose:
+
+```bash
+docker compose up -d postgres chromadb ollama
+```
+
+**VS Code**: Run task "Start Dependencies" (Ctrl+Shift+P → Tasks: Run Task)
+
+### 3. Pull Ollama model (first time only)
+
+```bash
+docker compose exec ollama ollama pull llama3.2
+```
+
+### 4. Apply database migrations (first time only)
+
+```bash
+docker compose exec -T postgres psql -U singleton -d singleton < migrations/001_create_messages.sql
+```
+
+### 5. Run the agent
+
+```bash
+uv run python -m singleton
+```
+
+**VS Code**: Press F5 to launch "Run Agent" (automatically starts dependencies first)
+
+### Alternative: Full Docker deployment
+
+To run everything in containers including the agent:
+
+```bash
+docker compose up -d
+```
+
+**VS Code**: Run task "Start All (Docker)"
+
+To stop all services: `docker compose down` or VS Code task "Stop All"
 
 ## Commands
 
@@ -63,11 +115,19 @@ uv run pytest                                           # Run tests
 | Variable | Required | Default |
 |----------|----------|---------|
 | `DISCORD_TOKEN` | Yes | - |
+| `POSTGRES_PASSWORD` | Yes | - |
 | `COMMAND_PREFIX` | No | `!` |
 | `LOG_LEVEL` | No | `INFO` |
 | `LLM_PROVIDER` | No | `ollama` |
 | `OLLAMA_HOST` | No | `http://localhost:11434` |
 | `OLLAMA_MODEL` | No | `llama3.2` |
+| `AWS_REGION` | No | `us-east-1` |
+| `BEDROCK_MODEL` | No | `anthropic.claude-3-5-sonnet-20241022-v2:0` |
+| `POSTGRES_URL` | No | `postgresql://singleton:${POSTGRES_PASSWORD}@localhost/singleton` |
+| `CHROMA_HOST` | No | `http://localhost:8000` |
+| `MEMORY_ENABLED` | No | `true` |
+| `MEMORY_CONTEXT_LIMIT` | No | `10` |
+| `EMBEDDING_MODEL` | No | `all-MiniLM-L6-v2` |
 
 ## Adding New Features (TDD Workflow)
 

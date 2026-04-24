@@ -1,12 +1,15 @@
-"""Tests for agent module."""
+"""Tests for core agent module."""
 
-from unittest.mock import AsyncMock, MagicMock
+from __future__ import annotations
+
+from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
-from singleton.agent import create_agent
-from singleton.config import Settings
-from singleton.llm.base import LLMClient
+from singleton.core import CoreAgent
+from singleton.core.types import AgentResponse, ConversationScope
+from singleton.interface.base import InterfaceConstraints
 
 
 class MockLLMClient:
@@ -17,186 +20,264 @@ class MockLLMClient:
         self.generate = AsyncMock(return_value=response)
 
 
-class TestCreateAgent:
-    """Tests for create_agent function."""
+class MockMemoryStore:
+    """Mock memory store for testing."""
 
-    @pytest.fixture
-    def mock_llm_client(self) -> MockLLMClient:
-        """Create a mock LLM client."""
-        return MockLLMClient()
+    def __init__(self) -> None:
+        self.store = AsyncMock()
+        self.retrieve = AsyncMock(return_value=[])
 
-    def test_create_agent_returns_agent(
-        self, settings: Settings, mock_llm_client: LLMClient
+
+@pytest.fixture
+def mock_llm_client() -> MockLLMClient:
+    """Create a mock LLM client."""
+    return MockLLMClient()
+
+
+@pytest.fixture
+def mock_memory_store() -> MockMemoryStore:
+    """Create a mock memory store."""
+    return MockMemoryStore()
+
+
+@pytest.fixture
+def constraints() -> InterfaceConstraints:
+    """Create test interface constraints."""
+    return InterfaceConstraints(
+        name="Test",
+        max_message_length=2000,
+        supports_markdown=True,
+        supports_code_blocks=True,
+    )
+
+
+@pytest.fixture
+def scope() -> ConversationScope:
+    """Create a test conversation scope."""
+    return ConversationScope(
+        user_id="123",
+        conversation_id="456",
+        context_id=None,
+    )
+
+
+class TestCoreAgent:
+    """Tests for CoreAgent."""
+
+    def test_creates_with_llm_client(self, mock_llm_client: MockLLMClient) -> None:
+        """CoreAgent can be created with just an LLM client."""
+        agent = CoreAgent(llm_client=mock_llm_client)
+        assert agent.llm_client is mock_llm_client
+        assert agent.memory_store is None
+
+    def test_creates_with_memory_store(
+        self, mock_llm_client: MockLLMClient, mock_memory_store: MockMemoryStore
     ) -> None:
-        """create_agent returns a configured Bot instance."""
-        agent = create_agent(settings, mock_llm_client)
-        assert agent is not None
-        assert agent.command_prefix == settings.command_prefix
-
-    def test_create_agent_has_intents(
-        self, settings: Settings, mock_llm_client: LLMClient
-    ) -> None:
-        """Agent has required intents configured."""
-        agent = create_agent(settings, mock_llm_client)
-        assert agent.intents.members is True
-        assert agent.intents.message_content is True
-
-
-class TestAgentOnMessage:
-    """Tests for on_message event handler with LLM integration."""
-
-    @pytest.fixture
-    def mock_llm_client(self) -> MockLLMClient:
-        """Create a mock LLM client."""
-        return MockLLMClient(response="Hello from the LLM!")
-
-    @pytest.fixture
-    def agent(self, settings: Settings, mock_llm_client: LLMClient) -> MagicMock:
-        """Create an agent for testing."""
-        return create_agent(settings, mock_llm_client)
-
-    async def test_on_message_calls_llm_for_dm(
-        self, settings: Settings, mock_llm_client: MockLLMClient
-    ) -> None:
-        """on_message calls LLM client for direct messages."""
-        import discord
-
-        agent = create_agent(settings, mock_llm_client)
-
-        # Create mock message
-        mock_message = MagicMock(spec=discord.Message)
-        mock_message.author = MagicMock()
-        mock_message.content = "Hello agent"
-        mock_message.channel = MagicMock(spec=discord.DMChannel)
-        mock_message.channel.send = AsyncMock()
-        mock_message.channel.typing = MagicMock(return_value=AsyncMock())
-
-        # Ensure the message is not from the agent
-        agent._connection.user = MagicMock()
-        mock_message.author.__eq__ = lambda self, other: False
-
-        # Dispatch the on_message event
-        await agent.on_message(mock_message)
-
-        # Verify LLM was called
-        mock_llm_client.generate.assert_called_once_with("Hello agent")
-
-    async def test_on_message_sends_llm_response(
-        self, settings: Settings, mock_llm_client: MockLLMClient
-    ) -> None:
-        """on_message sends the LLM response to the channel."""
-        import discord
-
-        agent = create_agent(settings, mock_llm_client)
-
-        mock_message = MagicMock(spec=discord.Message)
-        mock_message.author = MagicMock()
-        mock_message.content = "Tell me a joke"
-        mock_message.channel = MagicMock(spec=discord.DMChannel)
-        mock_message.channel.send = AsyncMock()
-        mock_message.channel.typing = MagicMock(return_value=AsyncMock())
-
-        agent._connection.user = MagicMock()
-        mock_message.author.__eq__ = lambda self, other: False
-
-        await agent.on_message(mock_message)
-
-        mock_message.channel.send.assert_called_once_with("Hello from the LLM!")
-
-    async def test_on_message_ignores_own_messages(
-        self, settings: Settings, mock_llm_client: MockLLMClient
-    ) -> None:
-        """on_message ignores messages from the agent itself."""
-        import discord
-
-        agent = create_agent(settings, mock_llm_client)
-        agent._connection.user = MagicMock()
-
-        mock_message = MagicMock(spec=discord.Message)
-        mock_message.author = agent.user
-        mock_message.content = "Self message"
-        mock_message.channel = MagicMock(spec=discord.DMChannel)
-
-        await agent.on_message(mock_message)
-
-        mock_llm_client.generate.assert_not_called()
-
-    async def test_on_message_ignores_commands(
-        self, settings: Settings, mock_llm_client: MockLLMClient
-    ) -> None:
-        """on_message ignores command messages."""
-        import discord
-
-        agent = create_agent(settings, mock_llm_client)
-        agent._connection.user = MagicMock()
-
-        mock_message = MagicMock(spec=discord.Message)
-        mock_message.author = MagicMock()
-        mock_message.content = "!ping"
-        mock_message.channel = MagicMock(spec=discord.TextChannel)
-        mock_message.author.__eq__ = lambda self, other: False
-
-        await agent.on_message(mock_message)
-
-        mock_llm_client.generate.assert_not_called()
-
-    async def test_on_message_handles_llm_error(
-        self, settings: Settings
-    ) -> None:
-        """on_message sends error message when LLM fails."""
-        import discord
-
-        error_client = MockLLMClient()
-        error_client.generate = AsyncMock(
-            side_effect=ConnectionError("LLM unavailable")
+        """CoreAgent can be created with a memory store."""
+        agent = CoreAgent(
+            llm_client=mock_llm_client,
+            memory_store=mock_memory_store,
         )
-        agent = create_agent(settings, error_client)
+        assert agent.memory_store is mock_memory_store
 
-        mock_message = MagicMock(spec=discord.Message)
-        mock_message.author = MagicMock()
-        mock_message.content = "Hello"
-        mock_message.channel = MagicMock(spec=discord.DMChannel)
-        mock_message.channel.send = AsyncMock()
-        mock_message.channel.typing = MagicMock(return_value=AsyncMock())
 
-        agent._connection.user = MagicMock()
-        mock_message.author.__eq__ = lambda self, other: False
+class TestCoreAgentProcessMessage:
+    """Tests for CoreAgent.process_message."""
 
-        await agent.on_message(mock_message)
+    async def test_returns_agent_response(
+        self,
+        mock_llm_client: MockLLMClient,
+        constraints: InterfaceConstraints,
+        scope: ConversationScope,
+    ) -> None:
+        """process_message returns an AgentResponse."""
+        agent = CoreAgent(llm_client=mock_llm_client)
 
-        mock_message.channel.send.assert_called_once_with(
-            "Sorry, I'm having trouble processing your request right now."
+        response = await agent.process_message(
+            content="Hello",
+            scope=scope,
+            constraints=constraints,
         )
 
+        assert isinstance(response, AgentResponse)
+        assert response.content == "Test response"
+        assert response.should_respond is True
 
-class TestAgentCommands:
-    """Tests for agent commands."""
-
-    @pytest.fixture
-    def mock_llm_client(self) -> MockLLMClient:
-        """Create a mock LLM client."""
-        return MockLLMClient()
-
-    async def test_ping_command_responds(
-        self, settings: Settings, mock_llm_client: LLMClient
+    async def test_calls_llm_with_prompt(
+        self,
+        mock_llm_client: MockLLMClient,
+        constraints: InterfaceConstraints,
+        scope: ConversationScope,
     ) -> None:
-        """ping command sends response."""
-        from discord.ext import commands
+        """process_message calls LLM with the message content."""
+        agent = CoreAgent(llm_client=mock_llm_client)
 
-        agent = create_agent(settings, mock_llm_client)
+        await agent.process_message(
+            content="Hello agent",
+            scope=scope,
+            constraints=constraints,
+        )
 
-        # Create mock context
-        mock_ctx = MagicMock(spec=commands.Context)
-        mock_ctx.author = MagicMock()
-        mock_ctx.author.__str__ = lambda self: "TestUser#1234"
-        mock_ctx.guild = MagicMock()
-        mock_ctx.guild.__str__ = lambda self: "TestGuild"
-        mock_ctx.send = AsyncMock()
+        mock_llm_client.generate.assert_called_once()
+        call_args = mock_llm_client.generate.call_args
+        assert "Hello agent" in call_args[0][0]
 
-        # Get the ping command and invoke it
-        ping_cmd = agent.get_command("ping")
-        assert ping_cmd is not None
+    async def test_passes_system_prompt_from_constraints(
+        self,
+        mock_llm_client: MockLLMClient,
+        constraints: InterfaceConstraints,
+        scope: ConversationScope,
+    ) -> None:
+        """process_message passes system prompt from interface constraints."""
+        agent = CoreAgent(llm_client=mock_llm_client)
 
-        await ping_cmd.callback(mock_ctx)
+        await agent.process_message(
+            content="Hello",
+            scope=scope,
+            constraints=constraints,
+        )
 
-        mock_ctx.send.assert_called_once_with("Pong! I received your command.")
+        call_kwargs = mock_llm_client.generate.call_args[1]
+        assert "system" in call_kwargs
+        assert "Test" in call_kwargs["system"]  # Interface name in prompt
+
+    async def test_returns_empty_when_should_respond_false(
+        self,
+        mock_llm_client: MockLLMClient,
+        constraints: InterfaceConstraints,
+        scope: ConversationScope,
+    ) -> None:
+        """process_message returns empty response when should_respond is False."""
+        agent = CoreAgent(llm_client=mock_llm_client)
+
+        response = await agent.process_message(
+            content="Hello",
+            scope=scope,
+            constraints=constraints,
+            should_respond=False,
+        )
+
+        assert response.content == ""
+        assert response.should_respond is False
+        mock_llm_client.generate.assert_not_called()
+
+    async def test_stores_user_message_in_memory(
+        self,
+        mock_llm_client: MockLLMClient,
+        mock_memory_store: MockMemoryStore,
+        constraints: InterfaceConstraints,
+        scope: ConversationScope,
+    ) -> None:
+        """process_message stores user message in memory."""
+        agent = CoreAgent(
+            llm_client=mock_llm_client,
+            memory_store=mock_memory_store,
+        )
+
+        await agent.process_message(
+            content="Hello",
+            scope=scope,
+            constraints=constraints,
+        )
+
+        # Should store both user message and assistant response
+        assert mock_memory_store.store.call_count == 2
+
+    async def test_retrieves_context_from_memory(
+        self,
+        mock_llm_client: MockLLMClient,
+        mock_memory_store: MockMemoryStore,
+        constraints: InterfaceConstraints,
+        scope: ConversationScope,
+    ) -> None:
+        """process_message retrieves context from memory."""
+        mock_memory_store.retrieve = AsyncMock(
+            return_value=[
+                {"role": "user", "content": "Previous message"},
+                {"role": "assistant", "content": "Previous response"},
+            ]
+        )
+        agent = CoreAgent(
+            llm_client=mock_llm_client,
+            memory_store=mock_memory_store,
+        )
+
+        await agent.process_message(
+            content="Hello",
+            scope=scope,
+            constraints=constraints,
+        )
+
+        mock_memory_store.retrieve.assert_called_once()
+
+
+class TestContextFormatter:
+    """Tests for ContextFormatter."""
+
+    def test_formats_empty_context(self) -> None:
+        """ContextFormatter returns just the message when no context."""
+        from singleton.core.context import ContextFormatter
+
+        formatter = ContextFormatter()
+        result = formatter.format([], "Hello")
+
+        assert result == "Hello"
+
+    def test_formats_with_context(self) -> None:
+        """ContextFormatter includes previous messages in output."""
+        from singleton.core.context import ContextFormatter
+
+        formatter = ContextFormatter()
+        messages: list[dict[str, Any]] = [
+            {"role": "user", "content": "Hi"},
+            {"role": "assistant", "content": "Hello!"},
+        ]
+        result = formatter.format(messages, "How are you?")
+
+        assert "Previous conversation:" in result
+        assert "Hi" in result
+        assert "Hello!" in result
+        assert "How are you?" in result
+
+
+class TestInterfaceConstraints:
+    """Tests for InterfaceConstraints."""
+
+    def test_builds_system_prompt_with_name(self) -> None:
+        """build_system_prompt includes interface name."""
+        constraints = InterfaceConstraints(
+            name="Discord",
+            max_message_length=2000,
+            supports_markdown=True,
+            supports_code_blocks=True,
+        )
+
+        prompt = constraints.build_system_prompt()
+
+        assert "Discord" in prompt
+
+    def test_builds_system_prompt_with_char_limit(self) -> None:
+        """build_system_prompt includes character limit."""
+        constraints = InterfaceConstraints(
+            name="Discord",
+            max_message_length=2000,
+            supports_markdown=True,
+            supports_code_blocks=True,
+        )
+
+        prompt = constraints.build_system_prompt()
+
+        assert "1800" in prompt  # 90% of 2000
+
+    def test_builds_system_prompt_with_markdown_support(self) -> None:
+        """build_system_prompt mentions markdown when supported."""
+        constraints = InterfaceConstraints(
+            name="Test",
+            max_message_length=1000,
+            supports_markdown=True,
+            supports_code_blocks=False,
+        )
+
+        prompt = constraints.build_system_prompt()
+
+        assert "markdown" in prompt.lower()
